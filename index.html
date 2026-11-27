@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Karabük İdman Yurdu - Şeffaf Alt Bant</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent !important;
+  }
+  #video { display: none; }
+  #canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    object-fit: contain;
+    background: transparent;
+  }
+</style>
+</head>
+<body>
+<video id="video" autoplay muted loop playsinline>
+  <source src="1000451172.mp4" type="video/mp4">
+</video>
+<canvas id="canvas"></canvas>
+<script>
+(() => {
+  const video = document.getElementById('video');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  function resizeCanvas() {
+    if (!video.videoWidth || !video.videoHeight) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+  }
+
+  function drawFrame() {
+    if (video.readyState >= 2) {
+      if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+        resizeCanvas();
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const px = frame.data;
+
+      for (let i = 0; i < px.length; i += 4) {
+        const r = px[i];
+        const g = px[i + 1];
+        const b = px[i + 2];
+
+        // Parlak yeşil fonu şeffaflaştır; diğer renkleri koru.
+        const greenDominance = g - Math.max(r, b);
+        if (g > 90 && greenDominance > 35) {
+          // Kenarlardaki yeşil saçılmasını yumuşatmak için kademeli alfa.
+          const strength = Math.min(1, (greenDominance - 25) / 55);
+          px[i + 3] = Math.round(px[i + 3] * (1 - strength));
+        }
+      }
+      ctx.putImageData(frame, 0, 0);
+    }
+    requestAnimationFrame(drawFrame);
+  }
+
+  video.addEventListener('loadedmetadata', resizeCanvas);
+  video.addEventListener('canplay', () => {
+    video.play().catch(() => {});
+  });
+  video.addEventListener('error', () => {
+    document.title = 'Video bulunamadı - MP4 dosyasını index.html ile aynı klasöre koyun';
+  });
+  video.play().catch(() => {});
+  requestAnimationFrame(drawFrame);
+})();
+</script>
+</body>
+</html>
